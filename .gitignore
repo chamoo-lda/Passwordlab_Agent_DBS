@@ -1,0 +1,25 @@
+# Python virtual environment
+.venv/
+venv/
+.env
+
+# Bytecode / cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# SQLite database
+passwordlab.db
+
+# OS artifacts
+.DS_Store
+
+# Backup files
+*.bak
+
+# Screenshots / images
+image.png
+
+# pytest cache
+.pytest_cache/
+data/synthetic_dictionary.txt
