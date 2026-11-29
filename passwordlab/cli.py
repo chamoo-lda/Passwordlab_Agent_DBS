@@ -1,6 +1,6 @@
 import argparse
-from .config import LAB_BASE_URL, DEFAULT_MAX_ATTEMPTS, HARD_MAX_ATTEMPTS
-from .graph import build_graph
+from config import LAB_BASE_URL, DEFAULT_MAX_ATTEMPTS, HARD_MAX_ATTEMPTS
+from graph import build_graph
 
 def main():
     parser = argparse.ArgumentParser(description="PasswordLab localhost-only simulation agent")

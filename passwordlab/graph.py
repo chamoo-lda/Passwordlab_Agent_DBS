@@ -3,13 +3,13 @@ from typing import TypedDict, Literal
 import requests
 from langgraph.graph import StateGraph, END
 
-from .config import (
+from config import (
     LAB_BASE_URL, HEALTH_URL, ACCOUNTS_URL, LOGIN_URL,
     DEFAULT_MAX_ATTEMPTS, REQUEST_TIMEOUT_SECONDS, MAX_RUN_SECONDS
 )
-from .safety import validate_target, validate_attempt_limit, SafetyError
-from .generators import dictionary_candidates, bounded_bruteforce_candidates
-from .storage import save_experiment
+from safety import validate_target, validate_attempt_limit, SafetyError
+from generators import dictionary_candidates, bounded_bruteforce_candidates
+from storage import save_experiment
 
 class LabState(TypedDict, total=False):
     mode: Literal["dictionary", "brute_force"]

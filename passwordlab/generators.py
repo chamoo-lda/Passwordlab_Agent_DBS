@@ -1,6 +1,6 @@
 from itertools import product
 from pathlib import Path
-from .config import DATA_DIR, BRUTE_ALPHABET, BRUTE_MAX_LENGTH
+from config import DATA_DIR, BRUTE_ALPHABET, BRUTE_MAX_LENGTH
 
 def dictionary_candidates(path: Path | None = None):
     """Yield candidates from the supplied synthetic wordlist."""
