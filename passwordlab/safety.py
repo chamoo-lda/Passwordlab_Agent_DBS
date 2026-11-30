@@ -1,5 +1,5 @@
 from urllib.parse import urlparse
-from config import LAB_BASE_URL, HARD_MAX_ATTEMPTS
+from .config import LAB_BASE_URL, HARD_MAX_ATTEMPTS
 
 class SafetyError(ValueError):
     """Raised when a simulation violates the lab safety policy."""

@@ -13,7 +13,7 @@ LOGIN_URL = f"{LAB_BASE_URL}/login"
 HARD_MAX_ATTEMPTS = 2000
 DEFAULT_MAX_ATTEMPTS = 2000
 REQUEST_TIMEOUT_SECONDS = 3
-MAX_RUN_SECONDS = 30
+MAX_RUN_SECONDS = 120
 
 # Deliberately tiny search space for classroom demonstration.
 BRUTE_ALPHABET = "abc123"

@@ -1,21 +1,23 @@
 import time
-from typing import TypedDict, Literal
+from pathlib import Path
+from typing import TypedDict, Literal, Required
 import requests
 from langgraph.graph import StateGraph, END
 
-from config import (
+from .config import (
     LAB_BASE_URL, HEALTH_URL, ACCOUNTS_URL, LOGIN_URL,
     DEFAULT_MAX_ATTEMPTS, REQUEST_TIMEOUT_SECONDS, MAX_RUN_SECONDS
 )
-from safety import validate_target, validate_attempt_limit, SafetyError
-from generators import dictionary_candidates, bounded_bruteforce_candidates
-from storage import save_experiment
+from .safety import validate_target, validate_attempt_limit, SafetyError
+from .generators import dictionary_candidates, bounded_bruteforce_candidates
+from .storage import save_experiment
 
 class LabState(TypedDict, total=False):
-    mode: Literal["dictionary", "brute_force"]
-    target: str
-    max_attempts: int
-    confirmed: bool
+    mode: Required[Literal["dictionary", "brute_force"]]
+    target: Required[str]
+    max_attempts: Required[int]
+    confirmed: Required[bool]
+    wordlist_path: Path | None
     accounts: list[str]
     attempts: int
     successes: int
@@ -23,6 +25,32 @@ class LabState(TypedDict, total=False):
     status: str
     error: str
     report: str
+
+def request_with_retry(method: str, url: str, max_retries: int = 3, backoff_factor: float = 0.2, **kwargs):
+    """Make an HTTP request with exponential backoff and connection error sensing."""
+    retries = 0
+    while True:
+        try:
+            func = getattr(requests, method.lower())
+            response = func(url, **kwargs)
+            if response.status_code == 429 or response.status_code >= 500:
+                if retries < max_retries:
+                    sleep_time = backoff_factor * (2 ** retries)
+                    time.sleep(sleep_time)
+                    retries += 1
+                    continue
+            return response
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            if retries < max_retries:
+                sleep_time = backoff_factor * (2 ** retries)
+                time.sleep(sleep_time)
+                retries += 1
+                continue
+            raise requests.exceptions.ConnectionError(
+                f"Connection refused or timed out connecting to {url}. "
+                "Please ensure the FastAPI server is running: "
+                "uvicorn passwordlab.server:app --host 127.0.0.1 --port 8000"
+            ) from exc
 
 def validate_scope(state: LabState) -> LabState:
     try:
@@ -32,7 +60,7 @@ def validate_scope(state: LabState) -> LabState:
             raise SafetyError("Explicit execution confirmation is required.")
         if state.get("mode") not in {"dictionary", "brute_force"}:
             raise SafetyError("Unknown simulation mode.")
-        response = requests.get(HEALTH_URL, timeout=REQUEST_TIMEOUT_SECONDS)
+        response = request_with_retry("get", HEALTH_URL, timeout=REQUEST_TIMEOUT_SECONDS)
         response.raise_for_status()
         if response.json().get("environment") != "synthetic-local-lab":
             raise SafetyError("Service did not identify itself as the synthetic lab.")
@@ -44,7 +72,7 @@ def load_accounts(state: LabState) -> LabState:
     if state.get("status") != "validated":
         return state
     try:
-        response = requests.get(ACCOUNTS_URL, timeout=REQUEST_TIMEOUT_SECONDS)
+        response = request_with_retry("get", ACCOUNTS_URL, timeout=REQUEST_TIMEOUT_SECONDS)
         response.raise_for_status()
         accounts = response.json()["accounts"]
         if not accounts or any(not isinstance(a, str) for a in accounts):
@@ -69,19 +97,26 @@ def execute_simulation(state: LabState) -> LabState:
 
     try:
         validate_target(state["target"])
-        for username in state["accounts"]:
-            candidates = (dictionary_candidates() if mode == "dictionary"
+        accounts = state.get("accounts")
+        if not accounts:
+            raise SafetyError("No accounts loaded.")
+        for username in accounts:
+            wordlist_p = state.get("wordlist_path")
+            candidates = (dictionary_candidates(wordlist_p) if mode == "dictionary"
                           else bounded_bruteforce_candidates())
             for candidate in candidates:
                 if attempts >= limit:
                     break
                 if time.monotonic() - started > MAX_RUN_SECONDS:
                     raise SafetyError("Maximum experiment runtime reached.")
-                response = requests.post(
+                response = request_with_retry(
+                    "post",
                     LOGIN_URL,
                     json={"username": username, "password": candidate},
                     timeout=REQUEST_TIMEOUT_SECONDS,
                 )
+                if response.status_code == 429:
+                    time.sleep(0.5)  # Adaptive backoff on rate-limiting
                 response.raise_for_status()
                 attempts += 1
                 if response.json().get("authenticated") is True:
